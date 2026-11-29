@@ -146,7 +146,7 @@ const JARJAJ = [.25,.75];                    // uuden järjestyksen kerros voimi
 
 // ---------- mobiili: välikuva ja aalto ----------
 teeTekstuuri();
-const KESTO=2.4, VIIVE=0.4, TAUKO=1.5;
+const KESTO=2.5, VIIVE=0.5, TAUKO=1.5;
 const raja = A.paan_rajaus_puolileveys, CX = A.keskiakseli;
 function paanRaja(){ ctx.beginPath(); raja.forEach(([y,h],i)=> i?ctx.lineTo(CX-h,y):ctx.moveTo(CX-h,y));
   for(let i=raja.length-1;i>=0;i--) ctx.lineTo(CX+raja[i][1], raja[i][0]); ctx.closePath(); }
