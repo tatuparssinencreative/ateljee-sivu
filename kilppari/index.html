@@ -174,15 +174,15 @@ function solu(c, q, u){                         // yksi pala kontekstiin c: lepo
   else piirraMorfi(D.parit[q.t+'>'+D.seuraava[q.t]], u);
   c.restore();
 }
-let aaltoAlku=null, odotus=0; seuraavaLahto=null;
+let aaltoAlku=null; seuraavaLahto=null;
 const aallonKesto = () => dMax*VIIVE + KESTO;
 let MITAT=[];
 function kehys(nyt){
   const t0=performance.now();
-  if(aaltoAlku===null && nyt>=odotus){ if(seuraavaLahto){ asetaLahto(seuraavaLahto); seuraavaLahto=null; } aaltoAlku=nyt; }
+  if(aaltoAlku===null && seuraavaLahto){ asetaLahto(seuraavaLahto); seuraavaLahto=null; aaltoAlku=nyt; }
   let ika = aaltoAlku===null ? null : (nyt-aaltoAlku)/1000;
   if(PYSAYTA!==null) ika=PYSAYTA;
-  if(ika!==null && ika>aallonKesto()){ A.ruudut.forEach(q=>{ if(q.liikkuu) q.t=D.seuraava[q.t]; }); aaltoAlku=null; ika=null; odotus=nyt+TAUKO*1000; }
+  if(ika!==null && ika>aallonKesto()){ A.ruudut.forEach(q=>{ if(q.liikkuu) q.t=D.seuraava[q.t]; }); aaltoAlku=null; ika=null; }
   const liikkuvat=[];
   for(const q of A.ruudut){
     const u = (ika===null || !q.liikkuu) ? 0 : (ika - q.d*VIIVE)/KESTO;
@@ -199,7 +199,7 @@ cv.addEventListener('pointerup', e=>{
   const r=cv.getBoundingClientRect(), wx=(e.clientX-r.left-nak.x)/nak.s, wy=(e.clientY-r.top-nak.y)/nak.s;
   const q=A.ruudut.find(q=>wx>=q.x&&wx<q.x+q.w&&wy>=q.y&&wy<q.y+q.h);
   if(!q) return;
-  if(aaltoAlku===null){ asetaLahto(q); aaltoAlku=performance.now(); } else seuraavaLahto=q;
+  seuraavaLahto=q;   // lähtee seuraavassa kuvassa tai heti käynnissä olevan aallon jälkeen
 });
 // tarkistusta varten: ?t=sekuntia pysäyttää, ?mittaa=1 mittaa 30 kuvaa, ?valikuva=0 piirtää kaiken joka kuvassa (vertailu)
 const HAKU=new URLSearchParams(location.search), MITTAA=HAKU.has('mittaa'), PYSAYTA=HAKU.has('t')?+HAKU.get('t'):null, VALIKUVA_POIS=HAKU.get('valikuva')==='0';
