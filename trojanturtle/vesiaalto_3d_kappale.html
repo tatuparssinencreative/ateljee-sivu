@@ -1,0 +1,677 @@
+<!doctype html>
+<!-- © 2026 Tatu Pärssinen. Kaikki oikeudet pidätetään. All rights reserved. -->
+<html lang="fi"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kilpikonna: vesiaalto 3D, kappale</title>
+<!-- Johdettu: tee_vesiaalto3d.py (task_1051) ../kilpikonna_3d/index.html:stä. Alkuperäinen tekijä: tee_sivu.py (task_1040). Kappaleet: tee_kappaleet.py → kappaleet_data.js. 2D-piirto sanatarkasti saato.html:stä. -->
+<style>
+html,body{margin:0;height:100%;background:var(--sivu,#1c3d4c);font:14px/1.4 -apple-system,system-ui,sans-serif;overflow:hidden;color:#222}
+#gl{position:fixed;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#gl.veto{cursor:grabbing}
+#ohjain{position:fixed;left:12px;top:12px;background:rgba(255,255,255,.94);border:1px solid #bbb;border-radius:8px;padding:8px 10px;max-width:380px;max-height:calc(100vh - 24px);overflow:auto;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+#ohjain h1{font-size:15px;margin:0 0 4px} #ohjain p{margin:4px 0}
+#ohjain button{font:inherit;margin:2px 2px 2px 0;padding:3px 8px;border:1px solid #999;border-radius:5px;background:#fff;cursor:pointer}
+#ohjain button.on{background:#222;color:#fff}
+.ryhma{border-top:1px solid #ddd;margin-top:6px;padding-top:4px}
+#selite b{display:block;margin-top:2px} #selite{color:#333}
+.pieni{color:#666;font-size:12px}
+#piilo{position:fixed;left:12px;top:12px;display:none}
+</style></head><body>
+<canvas id="gl"></canvas>
+<div id="ohjain">
+<h1>Kilpikonna 3D: V6 kupoli ja raajat</h1>
+<div><b>Kaula</b><br><button data-v="0" class="on">a suora 45°</button><button data-v="1">b kaari 67,5° → 22,5°</button><button data-v="2">c harja</button></div>
+<div class="ryhma"><b>Sivut</b> <span class="pieni">(koneen ehdotus)</span><br><button data-s="0" class="on">1 taite</button><button data-s="1">2 pienoiset</button><button data-s="2">3 viipaleet</button></div>
+<div class="ryhma"><b>Vatsa ja alapinnat</b> <span class="pieni">(koneen improvisoimat palat)</span><br><button data-b="0" class="on">1 levyt</button><button data-b="1">2 kaaret</button><button data-b="2">3 punos</button></div>
+<div id="selite"></div>
+<div class="ryhma"><b>Värimaailma</b> <span class="pieni">(samat kuin 2D-sivulla)</span><br>
+<button data-c="#ffffff,#000000,#ffffff">mustavalko</button><button data-c="#000000,#ffffff,#000000">negatiivi</button><button data-c="#2e0002,#ffd2d3,#2e0002">kuten ver5</button><button data-c="#ffffff,#000000,#2e0002">mustavalko, tumma tausta</button><br>
+<button data-c="#1c3d4c,#fae9e2,#1c3d4c,#240d0d,#5e3a2a,#ad9286">liukuma print RGB:stä</button><button data-c="#1c3d4c,#fae9e2,#1c3d4c,#cb5f1e,#3f231a,#895436" class="on">oranssi välisävyyn</button><br>
+<b>erikois:</b> <button data-c="#ffffff,#000000,#0b0c0f" data-e="1">kromi</button><button data-c="#ffffff,#000000,#120d06" data-e="2">kulta</button><button data-c="#ffffff,#000000,#07080c" data-e="3">öljykalvo</button><button data-c="#ffffff,#000000,#0a0712" data-e="4">titaani</button><br>
+<label>värien liike <input id="vliike" type="range" min="0" max="1" step="0.01" value="0.3"> <span id="vliikeA"></span></label></div>
+<div class="ryhma"><b>Vesi</b> <span class="pieni">(koneen kaksi kokeilua; rengas lähtee klikkauksesta ja aallon alusta)</span><br>
+<button data-w="0">pois</button><button data-w="1" class="on">1 pintaa pitkin</button><button data-w="2">2 veden alla</button><br>
+<label>aallonpituus <input id="aalto" type="range" min="0.15" max="3" step="0.05" value="0.75"> <span id="aaltoA"></span> ruutua</label><br>
+<label>renkaan nopeus <input id="nopeus" type="range" min="0.25" max="4" step="0.05" value="1"> <span id="nopeusA"></span> × palojen aalto</label><br>
+<label>voima <input id="voima" type="range" min="0" max="0.5" step="0.01" value="0.1"> <span id="voimaA"></span> ruutua</label><br>
+<label>renkaan leveys <input id="leveys" type="range" min="0.3" max="5" step="0.1" value="1.1"> <span id="leveysA"></span> ruutua</label><br>
+<label>vaimeneminen <input id="vaimeus" type="range" min="0.1" max="2" step="0.05" value="0.45"> <span id="vaimeusA"></span></label><br>
+<span class="pieni">vain «veden alla»:</span><br>
+<label>pinnan korkeus <input id="pinta" type="range" min="5" max="12" step="0.25" value="6"> <span id="pintaA"></span> kuutiota</label><br>
+<label>mainingit <input id="maininki" type="range" min="0" max="2" step="0.05" value="1"> <span id="maininkiA"></span></label><br>
+<label>valokuviot <input id="kaustiikka" type="range" min="0" max="1.5" step="0.05" value="0.7"> <span id="kaustiikkaA"></span></label></div>
+<div class="ryhma"><b>Palojen aalto</b> <span class="pieni">(saato.html:n aalto sellaisenaan; klikkaus kappaleeseen ilman vetoa aloittaa aallon siitä palasta)</span><br>
+<button id="soita">toistuu</button><button id="yksi">yksi aalto keskeltä</button><button id="seis">pysäytä</button><button id="alku">alkuun</button><br>
+<label>palan muutos <input id="kesto" type="range" min="0.4" max="6" step="0.1" value="2.5"> <span id="kestoA"></span> s</label><br>
+<label>aallon viive per ruutu <input id="viive" type="range" min="0.05" max="1.5" step="0.05" value="0.5"> <span id="viiveA"></span> s</label><br>
+<label>tauko aaltojen välissä <input id="tauko" type="range" min="0" max="6" step="0.1" value="1.5"> <span id="taukoA"></span> s</label>
+<p id="tila" class="pieni">aalto 0</p></div>
+<div class="ryhma"><b>Näkymä</b><br>
+<button id="ylhaalta">suoraan ylhäältä</button><button id="vino" class="on">vino</button><button id="sivulta">sivulta</button><button id="alta">alta</button><button id="paa">pää ja kaula</button><br>
+<button id="valo" class="on">valo</button><button id="proj">yhdensuuntainen</button></div>
+<p class="pieni">Veto pyörittää, rulla zoomaa, shift + veto siirtää. Kappale ei liiku; vain pinnan kuva elää. h piilottaa laatikon.<br>
+«Suoraan ylhäältä» on yhdensuuntaisprojektio: sen kuuluu näyttää täsmälleen 2D-kilpikonnalta.<br>
+Sivujen ja vatsan kuviot ovat koneen ehdotuksia.</p>
+<p class="pieni">© Tatu Pärssinen 2026</p>
+</div>
+<button id="piilo">näytä ohjain</button>
+<script src="aalto2_data.js"></script>
+<script src="kappaleet_data.js"></script>
+<script>
+'use strict';
+// ===================== 2D-kilpikonna: saato.html:n koodi sanatarkasti (tee_sivu.py lukee sen) =====================
+const D = window.AALTO, A = D.asettelu, S = A.ruudun_sivu;
+const TEXK = 1.25;                                  // tekstuurin tarkkuus: kuvapikseliä per lähdekuvan pikseli
+const BX0 = 482, BY0 = 319.8, BX1 = 2608.02, BY1 = 3427.04; // kilpikonnan rajat lähdekuvassa
+const tc = document.createElement('canvas'); tc.width = Math.ceil((BX1-BX0)*TEXK); tc.height = Math.ceil((BY1-BY0)*TEXK);
+const cv = tc, ctx = tc.getContext('2d');
+// ---------- värit ----------
+let VARI = {};
+function hex(h){h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.substr(i,2),16))}
+function sek(a,b,t){const x=hex(a),y=hex(b);return '#'+x.map((v,i)=>Math.round(y[i]*t+v*(1-t)).toString(16).padStart(2,'0')).join('')}
+function asetaVarit(v){
+  const [t,p,s,c25,c50,c75]=v.split(',');
+  VARI={0:t,100:p,25:c25||sek(t,p,.25),50:c50||sek(t,p,.5),75:c75||sek(t,p,.75)};
+  document.documentElement.style.setProperty('--sivu',s);
+  if(typeof TEX!=='undefined' && TEX) teeTekstuuri();
+}
+asetaVarit('#1c3d4c,#fae9e2,#1c3d4c,#cb5f1e,#3f231a,#895436');
+
+// ---------- tekstuuri «pilvi ja rae» (task_1030; pääarkkitehdin valinta 29.11.2026) ----------
+// Yksi saumaton harmaakuva lasketaan kerran (ja uudelleen kun paletti vaihtuu). Se piirretään jokaisen välisävykentän
+// ja -viivan päälle palan koordinaateissa, joten se kulkee palan mukana. Täysmusta (100) ja valkoinen (0) jäävät ilman.
+function satu(siemen){ let a=siemen>>>0; return ()=>{ a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; }; }
+function kohina(N, nx, ny, siemen){
+  const r=satu(siemen), g=new Float32Array(nx*ny).map(()=>r()*2-1), o=new Float32Array(N*N), sm=t=>t*t*(3-2*t);
+  const G=(i,j)=>g[((j%ny+ny)%ny)*nx+((i%nx+nx)%nx)];
+  for(let y=0;y<N;y++) for(let x=0;x<N;x++){
+    const fx=x/N*nx, fy=y/N*ny, x0=Math.floor(fx), y0=Math.floor(fy), tx=sm(fx-x0), ty=sm(fy-y0);
+    const a=G(x0,y0)+(G(x0+1,y0)-G(x0,y0))*tx, b=G(x0,y0+1)+(G(x0+1,y0+1)-G(x0,y0+1))*tx;
+    o[y*N+x]=a+(b-a)*ty; }
+  return o;
+}
+const TN=512, TVOIMA=.20, TTOISTO=900;
+const TKENTTA=(()=>{ const o=new Float32Array(TN*TN); for(const [k,nx,s] of [[.4,4,5],[.25,8,6],[.2,128,1],[.15,256,2]]){ const z=kohina(TN,nx,nx,s); for(let i=0;i<o.length;i++) o[i]+=k*z[i]; }
+  let m=0; for(const v of o) m=Math.max(m,Math.abs(v)); for(let i=0;i<o.length;i++) o[i]/=m; return o; })();
+var TEX=null, texPaalla=true;   // var: asetaVarit kutsutaan ennen tätä riviä
+function teeTekstuuri(){
+  const c=document.createElement('canvas'); c.width=c.height=TN; const x=c.getContext('2d'), im=x.createImageData(TN,TN);
+  const t=hex(VARI[0]), p=hex(VARI[100]);
+  for(let i=0;i<TKENTTA.length;i++){ const v=TKENTTA[i], q=v>0?t:p; im.data[4*i]=q[0]; im.data[4*i+1]=q[1]; im.data[4*i+2]=q[2]; im.data[4*i+3]=Math.round(Math.min(1,Math.abs(v)*TVOIMA*2)*255); }
+  x.putImageData(im,0,0); TEX=ctx.createPattern(c,'repeat');
+}
+const texKoskee = s => texPaalla && TEX && s!==0 && s!==100;     // liuku (olio) saa tekstuurin
+function texPaikka(q){ if(!TEX) return; if(q.tx===undefined){ const h=satu(A.ruudut.indexOf(q)*7919+13); q.tx=h()*900; q.ty=h()*900; }
+  TEX.setTransform(new DOMMatrix().translate(q.tx,q.ty).scale(TTOISTO/TN)); }
+
+// ---------- ruudut ----------
+const runko = A.ruudut.filter(q=>q.osa==='runko'), paa = A.ruudut.filter(q=>q.osa!=='runko');
+const KX = A.ruudut.find(q=>q.osa==='runko'&&q.rivi===6&&q.sarake===6), KCX = KX.x+S/2, KCY = KX.y+S/2;
+const REUNA = new Set(D.reuna);
+A.ruudut.forEach(q=>{ q.t = q.pala; q.liikkuu = !!D.seuraava[q.pala];
+  q.reuna = REUNA.has(q.pala); });
+let dMax = 0, LAHTO = KX;
+function asetaLahto(q){ LAHTO = q; const cx=q.x+q.w/2, cy=q.y+q.h/2;
+  A.ruudut.forEach(r=>{ r.d = Math.hypot(r.x+r.w/2-cx, r.y+r.h/2-cy)/S; });
+  dMax = Math.max(...A.ruudut.filter(r=>r.liikkuu).map(r=>r.d)); }
+asetaLahto(KX);
+let seuraavaLahto = null;
+function rajaa(q){
+  const [w0,h0]=D.koot[q.pala];
+  ctx.beginPath();
+  if(q.reuna){ D.alueet[q.pala].forEach(([x,y],i)=> i?ctx.lineTo(x+w0/2,y+h0/2):ctx.moveTo(x+w0/2,y+h0/2)); ctx.closePath(); }
+  else ctx.rect(0,0,w0,h0);
+  ctx.clip(); ctx.fillStyle=VARI[0]; ctx.fillRect(0,0,w0,h0);
+}
+function muunnos(q){
+  const [w0,h0]=D.koot[q.pala], L=0.6, sc=(q.w+L)/w0;
+  ctx.translate(q.x-L/2, q.y-L/2); ctx.scale(sc,sc);
+  const k=q.kierto, f=q.peilaus;
+  if(w0===h0){const c=w0/2; ctx.translate(c,c); if(f) ctx.scale(-1,1); if(k) ctx.rotate(-Math.PI/2*k); ctx.translate(-c,-c); return;}
+  if(f){ctx.translate(w0,0); ctx.scale(-1,1);}
+  if(k===2){ctx.translate(w0,h0); ctx.rotate(Math.PI);}
+}
+
+// ---------- piirto ----------
+function polku(p, z){ctx.beginPath(); ctx.moveTo(p[0][0],p[0][1]); for(let i=1;i<p.length;i++) ctx.lineTo(p[i][0],p[i][1]); if(z) ctx.closePath();}
+function vari(s){                            // sävy 0…100 tai liuku {l:[x1,y1,x2,y2], s:[a,b]} (task_1027)
+  if(typeof s==='number') return VARI[s];
+  const g=ctx.createLinearGradient(s.l[0],s.l[1],s.l[2],s.l[3]), [a,b]=s.s;
+  g.addColorStop(0,rampi(a)); g.addColorStop(1,rampi(b));
+  for(const t of [25,50,75]) if((t-a)*(t-b)<0) g.addColorStop((t-a)/(b-a),VARI[t]);   // kulkee paletin välisävyjen kautta
+  return g;
+}
+function rampi(v){ const T=[0,25,50,75,100]; let i=Math.min(3,Math.floor(v/25)); return sek(VARI[T[i]],VARI[T[i+1]],(v-T[i])/25); }
+const samaSavy=(a,b)=> a===b || (typeof a==='object' && typeof b==='object' && JSON.stringify(a)===JSON.stringify(b));
+function maalaa(v, w, pyo, s){
+  if(v){ if(w<=0.05) return; ctx.lineWidth=w; ctx.lineCap=pyo?'round':'butt'; ctx.lineJoin=pyo?'round':'miter'; ctx.strokeStyle=vari(s); ctx.stroke(); if(texKoskee(s)){ ctx.strokeStyle=TEX; ctx.stroke(); } }
+  else { ctx.fillStyle=vari(s); ctx.fill(); if(texKoskee(s)){ ctx.fillStyle=TEX; ctx.fill(); } }
+}
+function piirraLepo(m){
+  for(const o of m){
+    if(o.m==='c'){ const [x,y,r,w]=o.g; ctx.beginPath(); ctx.arc(x,y,r,0,2*Math.PI); maalaa(o.v,w,1,o.s); }
+    else { polku(o.p,o.z); maalaa(o.v,o.w,o.pyo,o.s); }
+  }
+}
+const pehmea = (u,a,b) => { const t=Math.min(1,Math.max(0,(u-a)/(b-a))); return t*t*(3-2*t); };
+const AJ = {havio:[0,.4], liike:[.2,.85], synty:[.6,1]};
+const SAVYAJ = [.35,.85];                    // uusi sävy kasvaa muodon sisältä liikkeen aikana
+const L = (a,b,t) => a+(b-a)*t;
+
+function geom(r, t){                         // välimuoto ajassa t (0…1 raidan omassa ikkunassa)
+  if(r.m==='c') return {c:[L(r.A[0],r.B[0],t),L(r.A[1],r.B[1],t)], r:L(r.A[2],r.B[2],t), w:L(r.A[3],r.B[3],t)};
+  const p = r.A.map((a,i)=>[L(a[0],r.B[i][0],t), L(a[1],r.B[i][1],t)]);
+  return {p, w:L(r.wA,r.wB,t)};
+}
+function piirraGeom(r, g, s, kasvu){          // kasvu < 1: uusi sävy kasvaa keskeltä
+  if(r.m==='c'){
+    ctx.beginPath(); ctx.arc(g.c[0],g.c[1],Math.max(0,g.r*(r.v?1:kasvu)),0,2*Math.PI);
+    maalaa(r.v, g.w*(r.v?kasvu:1), 1, s); return;
+  }
+  let p=g.p;
+  if(kasvu<1 && !r.v){ let cx=0,cy=0; for(const q of p){cx+=q[0];cy+=q[1]} cx/=p.length; cy/=p.length;
+    p=p.map(q=>[cx+(q[0]-cx)*kasvu, cy+(q[1]-cy)*kasvu]); }
+  polku(p, r.z); maalaa(r.v, g.w*(r.v?kasvu:1), r.pyo, s);
+}
+function piirraMorfi(raidat, u){
+  // Kaksi kerrosta samoista muodoista: vanhan palan piirtojärjestys alla, uuden palan järjestys päällä voimistuen.
+  // Ennen järjestys vaihtui kerralla puolivälissä ja päällekkäiset muodot hyppäsivät (task_1028).
+  const op = [];
+  for(const r of raidat){
+    const [a,b]=AJ[r.g], t=pehmea(u,a,b);
+    if(r.g==='havio' && t>=1) continue;
+    if(r.g==='synty' && t<=0) continue;
+    const g=geom(r,t);
+    if(samaSavy(r.sA,r.sB) || r.g!=='liike'){ op.push([r,g,r.g==='synty'?r.sB:r.sA,1]); continue; }
+    const k=pehmea(u,SAVYAJ[0],SAVYAJ[1]);
+    if(k<1) op.push([r,g,r.sA,1]);
+    if(k>0) op.push([r,g,r.sB,k]);
+  }
+  const piirraJarj = avain => { op.slice().sort((x,y)=> x[0][avain]-y[0][avain]).forEach(o=>piirraGeom(...o)); };
+  const w = pehmea(u, JARJAJ[0], JARJAJ[1]);
+  if(w<1) piirraJarj('kA');
+  if(w>0){ const a0=ctx.globalAlpha; ctx.globalAlpha=a0*w; piirraJarj('kB'); ctx.globalAlpha=a0; }
+}
+const JARJAJ = [.25,.75];                    // uuden järjestyksen kerros voimistuu tällä välillä
+
+
+const raja = A.paan_rajaus_puolileveys, CX = A.keskiakseli;
+function paanRaja(){ ctx.beginPath(); raja.forEach(([y,h],i)=> i?ctx.lineTo(CX-h,y):ctx.moveTo(CX-h,y));
+  for(let i=raja.length-1;i>=0;i--) ctx.lineTo(CX+raja[i][1], raja[i][0]); ctx.closePath(); }
+
+
+// ===================== lepotila tekstuuriksi =====================
+// ika = sekuntia aallon alusta tai null (lepo). Palan piirto on saato.html:n kehys()-funktion piirra-osa sanatarkasti.
+function piirra2D(ika){
+  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,tc.width,tc.height);
+  ctx.setTransform(TEXK,0,0,TEXK,-BX0*TEXK,-BY0*TEXK);
+  const piirra = q => {
+    ctx.save(); muunnos(q); rajaa(q); texPaikka(q);
+    let u = (ika===null || !q.liikkuu) ? 0 : (ika - q.d*arvo('viive'))/arvo('kesto');
+    if(u<=0) piirraLepo(D.palat[q.t]);
+    else if(u>=1) piirraLepo(D.palat[D.seuraava[q.t]]);
+    else piirraMorfi(D.parit[q.t+'>'+D.seuraava[q.t]], u);
+    ctx.restore();
+  };
+  runko.forEach(piirra);
+  ctx.save(); paanRaja(); ctx.clip(); paa.forEach(piirra); ctx.restore();
+}
+const arvo = id => +document.getElementById(id).value;           // kuten saato.html
+teeTekstuuri();                                     // saato.html kutsuu tämän ohjainosiossa; oletus tekstuuri päällä
+piirra2D(null);
+
+// ===================== WebGL =====================
+const K = window.KAPPALEET.kappaleet;
+const glc = document.getElementById('gl');
+const gl = glc.getContext('webgl', {antialias:true, preserveDrawingBuffer:true});
+const HAKU = new URLSearchParams(location.search);
+function sh(t, s){ const o=gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; }
+const pr = gl.createProgram();
+gl.attachShader(pr, sh(gl.VERTEX_SHADER, `
+attribute vec3 p; attribute vec3 n; attribute float g; attribute float t;
+uniform mat4 mvp; varying vec3 vp; varying vec3 vn; varying float vg; varying float vt;
+void main(){ vp=p; vn=n; vg=g; vt=t; gl_Position = mvp*vec4(p,1.); }`));
+gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `
+precision highp float;
+varying vec3 vp; varying vec3 vn; varying float vg; varying float vt;
+uniform sampler2D tex; uniform sampler2D texb; uniform vec4 tmap; uniform float valo; uniform float sivu; uniform vec3 silma; uniform vec3 tausta; uniform float vertailu;
+uniform vec3 C0;                                          // värimaailman tumma sävy (VARI[0])
+uniform float erikois, aika, vliike;                      // 2D:n erikoismateriaalit (kromi, kulta, öljykalvo, titaani)
+uniform float vesi, nopeus, aallonpituus, leveys, voima, vaimeus, pinta, maininki, kaustiikka;
+uniform vec4 isku[4];                                     // x, y (pohjapiirros), ikä s, kesto s; kesto 0 = tyhjä
+vec2 kuvapiste(vec2 xy){ vec2 px = vec2(482. + (xy.x + 5850.)/900.*163.54, 1301. + (5850. - xy.y)/900.*163.54); return (px - tmap.xy)/tmap.zw; }
+vec4 kuva(vec2 xy){ return texture2D(tex, kuvapiste(xy)); }
+vec4 vatsa(vec2 xy){ return texture2D(texb, kuvapiste(xy)); }
+vec3 pohjalla(vec4 t){ return mix(C0, t.rgb, t.a); }
+// ---- 2D-sivun rengas (saato.html:n vesisävytin), pohjapiirroksen yksiköissä: siirtymä d ja kaltevuus kalt
+vec3 renkaat(vec2 p){
+  vec2 d = vec2(0.); float kalt = 0.;
+  for(int i=0;i<4;i++){
+    vec4 s = isku[i]; if(s.w <= 0.0) continue;
+    vec2 v = p - s.xy; float r = length(v), ika = s.z, loppu = s.w;
+    float x = r - nopeus * ika;
+    float verho = exp(-pow(x / leveys, 2.0)) * exp(-ika / (vaimeus * loppu)) * (1.0 - smoothstep(0.8 * loppu, loppu, ika));
+    float ph = 6.2831853 * x / aallonpituus;
+    if(r > 0.001) d += normalize(v) * voima * verho * sin(ph);
+    kalt += voima * verho * cos(ph) * 6.2831853 / aallonpituus;
+  }
+  return vec3(d, kalt);
+}
+// ---- vedenpinta kappaleen yläpuolella: korkeus, kaltevuus ja kaarevuus kohdassa p
+vec4 vedenpinta(vec2 p){                                   // (dh/dx, dh/dy, h, laplace)
+  vec4 o = vec4(0.);
+  for(int i=0;i<4;i++){
+    vec4 s = isku[i]; if(s.w <= 0.0) continue;
+    vec2 v = p - s.xy; float r = max(length(v), 1.), ika = s.z, loppu = s.w;
+    float x = r - nopeus * ika, k = 6.2831853 / aallonpituus;
+    float verho = exp(-pow(x / leveys, 2.0)) * exp(-ika / (vaimeus * loppu)) * (1.0 - smoothstep(0.8 * loppu, loppu, ika));
+    float h = voima * verho * sin(k*x);
+    o.xy += v/r * voima * verho * cos(k*x) * k; o.z += h; o.w -= k*k*h;
+  }
+  // mainingit: kaksi hidasta aaltoa vinoon, pituudet 3 ja 1,9 ruutua
+  vec2 k1 = vec2(.8,.6)*6.2831853/2700., k2 = vec2(-.45,.89)*6.2831853/1710.;
+  float a1 = 38.*maininki, a2 = 22.*maininki;
+  float f1 = dot(k1,p) - .55*aika, f2 = dot(k2,p) - .8*aika;
+  o.xy += a1*cos(f1)*k1 + a2*cos(f2)*k2; o.z += a1*sin(f1) + a2*sin(f2);
+  o.w -= a1*sin(f1)*dot(k1,k1) + a2*sin(f2)*dot(k2,k2);
+  return o;
+}
+vec3 kromi(float x){
+  x = fract(x);
+  vec3 c = mix(vec3(.97,.98,1.), vec3(.55,.62,.70), smoothstep(.0,.38,x));
+  c = mix(c, vec3(.10,.11,.13), smoothstep(.36,.47,x));
+  c = mix(c, vec3(.78,.70,.58), smoothstep(.47,.55,x));
+  c = mix(c, vec3(.98,.96,.92), smoothstep(.55,.72,x));
+  return mix(c, vec3(.97,.98,1.), smoothstep(.72,1.,x));
+}
+vec3 rampi(float x, vec3 a, vec3 b, vec3 c, vec3 d){ return a + b*cos(6.2831853*(c*x + d)); }
+vec3 materiaali(vec3 rgb, vec2 xy, float kn){             // saato.html:n erikoisvärit sanatarkasti, paikka ruutuina
+  if(erikois < .5) return rgb;
+  float t = 1.0 - dot(rgb, vec3(.299,.587,.114));
+  vec2 w = xy / 900.;
+  float liike = vliike * aika;
+  float x = t + .06*sin(w.x*1.3 + w.y*.7 + liike*.9) + .05*sin(w.y*1.9 - liike*.6) + .10*kn;
+  vec3 o;
+  if(erikois < 1.5)      o = kromi(x*.55 + .2);
+  else if(erikois < 2.5) o = kromi(x*.55 + .2) * vec3(1.0,.78,.42) + vec3(.06,.03,0.);
+  else if(erikois < 3.5) o = rampi(x*1.4 + .15*w.x/8. + liike*.05, vec3(.5), vec3(.5), vec3(1.), vec3(0.,.33,.67)) * (1. - .55*t*t) + .08;
+  else                   o = rampi(x*1.1 + liike*.03, vec3(.55,.45,.5), vec3(.45,.4,.45), vec3(1.,1.,.9), vec3(.1,.35,.65)) * (1. - .35*t);
+  return clamp(o + pow(max(0., kn), 4.0) * .28, 0., 1.);
+}
+void main(){
+  vec3 N = normalize(vn);
+  if(vertailu > .5){ vec4 t = kuva(vp.xy); gl_FragColor = vec4(mix(tausta, t.rgb, t.a),1.); return; }
+  vec3 L = normalize(vec3(-.45,-.55,.70));
+  float dif = min(1., max(dot(N,L),0.)*.8 + max(dot(N,normalize(vec3(.5,.45,.35))),0.)*.3), amb = .50;
+  // --- vesi: missä kohdassa pohjapiirrosta kuva luetaan, ja paljonko valoa tulee
+  vec2 xy = vp.xy; float kn = 0., valoa = 1.;
+  int vt_ = int(vesi + .5);
+  if(vt_ == 1){                                            // 1: rengas kulkee pinnan kuvassa kuten 2D:ssä
+    vec3 r = renkaat(vp.xy); xy -= r.xy; kn = r.z / (voima * 6.2831853 / aallonpituus + 1e-4);
+    valoa = 1. + .18*kn;
+  } else if(vt_ == 2){                                     // 2: vaakasuora vedenpinta kappaleen yläpuolella
+    float syv = max(pinta - vp.z, 0.);
+    vec3 e = silma; vec2 s = vp.xy;
+    if(e.z > pinta){ s = mix(vp.xy, e.xy, (pinta - vp.z)/(e.z - vp.z)); }   // katsesäde leikkaa pinnan
+    vec4 w = vedenpinta(s);
+    xy -= w.xy * syv * .25;                                // taittuminen: kuva siirtyy pinnan kallistuman mukaan
+    vec4 wv = vedenpinta(vp.xy);                           // valo tulee ylhäältä: kaarevuus kokoaa tai hajottaa sen
+    valoa = 1. + .45*kaustiikka*clamp(-wv.w*syv*.8, -.8, 1.8);
+    kn = clamp(-wv.w*syv*.4, -1., 1.);
+  }
+  float sh = mix(1., amb + (1.-amb)*dif, valo);
+  vec3 c;
+  if(vg < .5){                            // yläpinta: kuva suoraan ylhäältä
+    vec4 t = kuva(xy);
+    c = materiaali(mix(tausta, t.rgb, t.a), xy, kn) * sh;
+  } else if(vg > 1.5){                    // alapinta: vatsan palakuvio suoraan alhaalta
+    c = materiaali(pohjalla(vatsa(xy)), xy, kn);
+    float db = max(dot(N, normalize(vec3(-.45,-.55,-.70))),0.);
+    c *= mix(1., .55 + .45*db, valo);
+  } else {
+  // sivu: mosaiikki yläreunan paloista. d = syvyys yläreunasta, s = paikka seinää pitkin
+  vec2 nn = normalize(N.xy + 1e-6);
+  vec2 tg = vec2(-nn.y, nn.x);
+  vec2 q = xy;
+  float d = max(vt - vp.z, 0.), s = dot(q, tg);
+  vec2 sisaan = q - nn*30.;
+  int m = int(sivu + .5);
+  if(m == 0){                             // taite: palan kuva taittuu reunan yli alas kuin kangas
+    c = pohjalla(kuva(q - nn*(d + 4.)));
+  } else if(m == 1){                      // pienoiset: yläpuolisen palan kuva puolikkaana ruutuina, joka toinen peilattuna
+    vec2 o = floor((sisaan + 5850.)/900.)*900. - 5850.;
+    float i = floor(s/450.), j = floor(d/450.);
+    float u = fract(s/450.), v = fract(d/450.);
+    if(mod(i + j, 2.) > .5) u = 1. - u;
+    c = pohjalla(kuva(o + vec2(u, 1. - v)*900.));
+    float raja = max(step(fract(s/450.), .012), step(fract(d/450.), .012));
+    c = mix(c, C0, raja*.8);
+  } else {                                // viipaleet: jokainen 225:n kaista on palan poikkileikkaus syvemmältä
+    float k = floor(d/225.);
+    c = pohjalla(kuva(q - nn*(12. + k*110.)));
+    c = mix(c, C0, step(fract(d/225.), .06)*.85);
+  }
+  c = materiaali(c, q, kn) * mix(1., min(1., amb + (1.-amb)*dif + .12), valo);
+  }
+  c *= valoa;
+  if(vt_ == 2){ float syv = max(pinta - vp.z, 0.); c = mix(c, tausta*1.25 + vec3(.0,.03,.04), clamp(syv/pinta, 0., 1.)*.22); }
+  gl_FragColor = vec4(c,1.);
+}`));
+gl.linkProgram(pr); if(!gl.getProgramParameter(pr,gl.LINK_STATUS)) throw gl.getProgramInfoLog(pr);
+gl.useProgram(pr);
+const LOC = {}; for(const n of ['mvp','tex','texb','tmap','valo','sivu','silma','tausta','vertailu','C0','erikois','aika','vliike','vesi','nopeus','aallonpituus','leveys','voima','vaimeus','pinta','maininki','kaustiikka','isku']) LOC[n]=gl.getUniformLocation(pr,n);
+const AP = gl.getAttribLocation(pr,'p'), AN = gl.getAttribLocation(pr,'n'), AG = gl.getAttribLocation(pr,'g'), AT = gl.getAttribLocation(pr,'t');
+const MESH = K.map(k => {
+  const n = k.P.length/3, g = new Float32Array(n);
+  k.G.forEach((v,i)=>{ g[3*i]=g[3*i+1]=g[3*i+2]=v; });
+  const bp=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,bp); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(k.P),gl.STATIC_DRAW);
+  const bn=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,bn); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(k.N),gl.STATIC_DRAW);
+  const bg=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,bg); gl.bufferData(gl.ARRAY_BUFFER,g,gl.STATIC_DRAW);
+  const bt=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,bt); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(k.T),gl.STATIC_DRAW);
+  return {n, bp, bn, bg, bt};
+});
+const TX = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, TX);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,tc);
+function suodatin(f){ gl.bindTexture(gl.TEXTURE_2D,TX); for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,f],[gl.TEXTURE_MAG_FILTER,f],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v); }
+suodatin(gl.LINEAR);
+
+// ===================== vatsan palat (koneen improvisoimat, task_1043) =====================
+// Samat värit kuin yläpinnassa. Palat ovat toistensa kaltaisia: yksi aihe, pieni vaihtelu palasta toiseen.
+const TXB = gl.createTexture();
+const vc2 = document.createElement('canvas'); vc2.width = tc.width; vc2.height = tc.height;
+function vatsaKuvio(n){
+  const x = vc2.getContext('2d'); x.setTransform(1,0,0,1,0,0);
+  const V0=VARI[0], V1=VARI[100], VO=VARI[25], VR=VARI[50], VB=VARI[75];
+  x.fillStyle = V1; x.fillRect(0,0,vc2.width,vc2.height);
+  const T = 163.54*TEXK, ox = (482-BX0)*TEXK, oy = (1301-BY0)*TEXK;
+  const i0 = Math.floor(-ox/T)-1, i1 = Math.ceil((vc2.width-ox)/T)+1, j0 = Math.floor(-oy/T)-1, j1 = Math.ceil((vc2.height-oy)/T)+1;
+  for(let j=j0;j<j1;j++) for(let i=i0;i<i1;i++){
+    const h = satu((i+40)*7919 + (j+40)*104729 + n*31)(), h2 = satu((i+40)*31337 + (j+40)*2971 + n*17)();
+    x.save(); x.translate(ox+i*T, oy+j*T); x.scale(T/900, T/900);
+    x.lineCap='butt'; x.lineJoin='miter';
+    if(n===0){            // levyt: kehys, vinoneliö ja pieni keskus; vaihtelee vain keskuksen sävy ja vinoneliön täyttö
+      x.strokeStyle=V0; x.lineWidth=46; x.strokeRect(60,60,780,780);
+      x.beginPath(); x.moveTo(450,150); x.lineTo(750,450); x.lineTo(450,750); x.lineTo(150,450); x.closePath();
+      if(h<.35){ x.fillStyle=VB; x.fill(); } x.lineWidth=30; x.stroke();
+      x.fillStyle = h2<.5 ? VO : V0; x.fillRect(395,395,110,110);
+      x.lineWidth=14; x.strokeStyle=VR; x.beginPath(); x.moveTo(0,0); x.lineTo(60,60); x.moveTo(900,0); x.lineTo(840,60); x.moveTo(0,900); x.lineTo(60,840); x.moveTo(900,900); x.lineTo(840,840); x.stroke();
+    } else if(n===1){     // kaaret: neljännesympyrät vastakkaisista kulmista, suunta vaihtelee palasta toiseen
+      const k = h<.5;
+      x.translate(450,450); if(k) x.rotate(Math.PI/2); x.translate(-450,-450);
+      for(const [cx,cy,a0] of [[0,0,0],[900,900,Math.PI]]){
+        x.strokeStyle=V0; x.lineWidth=70; x.beginPath(); x.arc(cx,cy,450,a0,a0+Math.PI/2); x.stroke();
+        x.strokeStyle=VO; x.lineWidth=22; x.beginPath(); x.arc(cx,cy,300,a0,a0+Math.PI/2); x.stroke();
+        x.strokeStyle=VB; x.lineWidth=22; x.beginPath(); x.arc(cx,cy,600,a0,a0+Math.PI/2); x.stroke();
+      }
+      if(h2<.3){ x.fillStyle=V0; x.beginPath(); x.arc(450,450,45,0,2*Math.PI); x.fill(); }
+    } else {              // punos: viisi nauhaa, suunta vuorottelee shakkiruutuna; joka neljännessä palassa oranssi nasta
+      const pysty = ((i+j)&1)===0;
+      x.fillStyle=V0;
+      for(let k=0;k<5;k++){ const a=60+k*165; if(pysty) x.fillRect(a,0,95,900); else x.fillRect(0,a,900,95); }
+      x.fillStyle=VB; for(let k=0;k<4;k++){ const a=155+k*165+30; if(pysty) x.fillRect(a,0,10,900); else x.fillRect(0,a,900,10); }
+      if(h<.25){ x.fillStyle=VO; x.beginPath(); x.arc(450,450,70,0,2*Math.PI); x.fill(); x.strokeStyle=V0; x.lineWidth=18; x.stroke(); }
+    }
+    x.restore();
+  }
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, TXB);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,vc2);
+  for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v);
+  gl.activeTexture(gl.TEXTURE0);
+}
+let sivu = +(HAKU.get('s')||0), vatsa = +(HAKU.get('b')||0);
+vatsaKuvio(vatsa);
+
+// ===================== kamera =====================
+const KESKI = [0, 2700, 1500];
+const cam = {yaw:Math.PI-0.6, pitch:0.6, dist:25500, orto:false, px:0, py:0};
+let valo = true, vid = +(HAKU.get('v')||0);
+function mat(){
+  const W=glc.width, H=glc.height, asp=W/H;
+  const cy=Math.cos(cam.yaw), sy=Math.sin(cam.yaw), cp=Math.cos(cam.pitch), sp=Math.sin(cam.pitch);
+  // silmä kiertää keskipisteen ympäri; pitch 90° = suoraan ylhäältä, -90° = suoraan alta
+  const fwd=[cp*sy, -cp*cy, -sp];                    // katsesuunta
+  let up = Math.abs(cp) < 1e-4 ? [ -sy*Math.sign(sp), cy*Math.sign(sp), 0 ] : [0,0,1];
+  const ctr=[KESKI[0]+cam.px, KESKI[1]+cam.py, KESKI[2]];
+  const eye=[ctr[0]-fwd[0]*cam.dist, ctr[1]-fwd[1]*cam.dist, ctr[2]-fwd[2]*cam.dist];
+  const z=fwd.map(x=>-x); let x=cr(up,z); x=nz(x); const y=cr(z,x);
+  const view=[x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -dt(x,eye),-dt(y,eye),-dt(z,eye),1];
+  let proj;
+  const near=Math.max(100,cam.dist-40000), far=cam.dist+60000;
+  if(cam.orto){ const h=cam.dist*0.42, w=h*asp; proj=[1/w,0,0,0, 0,1/h,0,0, 0,0,-2/(far-near),0, 0,0,-(far+near)/(far-near),1]; }
+  else { const t=1/Math.tan(cam.fov||0.42); proj=[t/asp,0,0,0, 0,t,0,0, 0,0,-(far+near)/(far-near),-1, 0,0,-2*far*near/(far-near),0]; }
+  return {m:mul(proj,view), eye};
+}
+function cr(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+function dt(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]}
+function nz(a){const l=Math.hypot(...a);return a.map(x=>x/l)}
+function mul(a,b){const o=new Array(16).fill(0);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o}
+let TAUSTA=[.110,.239,.298];
+function piirra(opt={}){
+  const W=glc.width, H=glc.height; gl.viewport(0,0,W,H);
+  const tb = opt.tausta || TAUSTA;
+  if(opt.tausta) gl.clearColor(tb[0],tb[1],tb[2],1); else gl.clearColor(0,0,0,0); gl.enable(gl.DEPTH_TEST); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  const M = opt.m || mat(), m = MESH[vid];
+  gl.uniformMatrix4fv(LOC.mvp,false,new Float32Array(M.m)); gl.uniform3fv(LOC.silma,M.eye);
+  gl.uniform1i(LOC.tex,0); gl.uniform1i(LOC.texb,1); gl.uniform1f(LOC.sivu,sivu); gl.uniform4f(LOC.tmap,BX0,BY0,tc.width/TEXK,tc.height/TEXK);
+  gl.uniform1f(LOC.valo, valo?1:0); gl.uniform3fv(LOC.tausta, tb); vesiUniformit(opt.nyt); gl.uniform1f(LOC.vertailu, opt.vertailu?1:0);
+  for(const [loc,b,k] of [[AP,m.bp,3],[AN,m.bn,3],[AG,m.bg,1],[AT,m.bt,1]]){ gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,k,gl.FLOAT,false,0,0); }
+  gl.drawArrays(gl.TRIANGLES,0,m.n);
+}
+function koko(){ const r=devicePixelRatio||1; glc.width=Math.round(glc.clientWidth*r); glc.height=Math.round(glc.clientHeight*r); piirra(); }
+addEventListener('resize', koko);
+
+// ===================== ohjaimet =====================
+function selite(){ const k=K[vid]; document.getElementById('selite').innerHTML =
+  '<b>'+k.nimi+'</b>'+k.lause; }
+function nappi(id,on){ document.getElementById(id).classList.toggle('on',on); }
+function nakyma(n){
+  for(const id of ['ylhaalta','vino','sivulta','alta','paa']) nappi(id, id===n);
+  if(n==='ylhaalta'){ cam.yaw=0; cam.pitch=Math.PI/2; cam.orto=true; cam.px=cam.py=0; cam.dist=21500; }
+  if(n==='vino'){ cam.dist=25500; cam.yaw=Math.PI-0.6; cam.pitch=0.6; cam.orto=false; }
+  if(n==='sivulta'){ cam.dist=25500; cam.yaw=Math.PI/2+0.25; cam.pitch=0.12; cam.orto=false; }
+  if(n==='alta'){ cam.dist=25500; cam.yaw=Math.PI-0.5; cam.pitch=-0.75; cam.orto=false; cam.px=cam.py=0; }
+  if(n==='paa'){ cam.dist=10500; cam.yaw=-0.75; cam.pitch=0.30; cam.orto=false; cam.px=0; cam.py=4700; }
+  if(n!=='paa' && n!=='alta' && n!=='ylhaalta'){ cam.px=cam.py=0; }
+  nappi('proj', cam.orto); piirra();
+}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ vid=+b.dataset.v; document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===b)); selite(); piirra(); });
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ sivu=+b.dataset.s; document.querySelectorAll('[data-s]').forEach(x=>x.classList.toggle('on',x===b)); piirra(); });
+document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{ vatsa=+b.dataset.b; vatsaKuvio(vatsa); document.querySelectorAll('[data-b]').forEach(x=>x.classList.toggle('on',x===b)); piirra(); });
+function merkitse(){ for(const [a,v] of [['v',vid],['s',sivu],['b',vatsa]]) document.querySelectorAll('[data-'+a+']').forEach(x=>x.classList.toggle('on',+x.dataset[a]===v)); }
+for(const id of ['ylhaalta','vino','sivulta','alta','paa']) document.getElementById(id).onclick=()=>nakyma(id);
+document.getElementById('valo').onclick=()=>{ valo=!valo; nappi('valo',valo); piirra(); };
+document.getElementById('proj').onclick=()=>{ cam.orto=!cam.orto; nappi('proj',cam.orto); piirra(); };
+let veto=null;
+glc.onpointerdown=e=>{ veto={x:e.clientX,y:e.clientY,yaw:cam.yaw,pitch:cam.pitch,px:cam.px,py:cam.py,s:e.shiftKey}; glc.classList.add('veto'); glc.setPointerCapture(e.pointerId); };
+glc.onpointermove=e=>{ if(!veto) return; const dx=e.clientX-veto.x, dy=e.clientY-veto.y;
+  if(veto.s){ const k=cam.dist/glc.clientHeight; const c=Math.cos(cam.yaw), s=Math.sin(cam.yaw); cam.px=veto.px-(dx*c+dy*s*Math.sign(Math.sin(cam.pitch)||1))*k; cam.py=veto.py-(dx*s-dy*c)*k; }
+  else { cam.yaw=veto.yaw-dx*0.006; cam.pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,veto.pitch+dy*0.006)); for(const id of ['ylhaalta','vino','sivulta','alta','paa']) nappi(id,false); }
+  piirra(); };
+glc.onpointerup=()=>{ veto=null; glc.classList.remove('veto'); };
+glc.onwheel=e=>{ e.preventDefault(); cam.dist=Math.max(3000,Math.min(120000,cam.dist*Math.exp(e.deltaY*0.0012))); piirra(); };
+addEventListener('keydown',e=>{ if(e.key==='h'){ const o=document.getElementById('ohjain'), p=document.getElementById('piilo'); const n=o.style.display!=='none'; o.style.display=n?'none':''; p.style.display=n?'block':'none'; } });
+document.getElementById('piilo').onclick=()=>{ document.getElementById('ohjain').style.display=''; document.getElementById('piilo').style.display='none'; };
+
+// ===================== värimaailma ja vesi (task_1048) =====================
+let ERIKOIS = 0, VESI = +(HAKU.get('vesi')||1), VPYS = null;           // VPYS: pysäytetty aika tarkistusta varten
+const ISKUT = [];
+const rgb01 = h => hex(h).map(v=>v/255);
+function arvoV(id){ return +document.getElementById(id).value; }
+const renkaanNopeus = () => 900/arvo('viive')*arvoV('nopeus');          // 2D: VS/viive·nopeus, ruutu = 900 yksikköä
+function isku(x, y){
+  if(!VESI) return;
+  let dm=0; for(const q of A.ruudut){ const X=(q.x+q.w/2-482)/163.54*900-5850, Y=5850-(q.y+q.h/2-1301)/163.54*900; dm=Math.max(dm,Math.hypot(X-x,Y-y)); }
+  ISKUT.push({x, y, alku:performance.now(), loppu:dm/renkaanNopeus()+arvo('kesto')}); if(ISKUT.length>4) ISKUT.shift();
+}
+function vesiUniformit(nyt){
+  nyt = nyt ?? performance.now();
+  for(let i=ISKUT.length-1;i>=0;i--){ const s=ISKUT[i]; s.ika = VPYS!==null ? VPYS : (nyt-s.alku)/1000; if(s.ika>s.loppu && VPYS===null) ISKUT.splice(i,1); }
+  const u=new Float32Array(16); ISKUT.forEach((s,i)=>u.set([s.x,s.y,s.ika,s.loppu],i*4));
+  gl.uniform4fv(LOC.isku,u);
+  gl.uniform3fv(LOC.C0, rgb01(VARI[0])); gl.uniform1f(LOC.erikois, ERIKOIS);
+  gl.uniform1f(LOC.aika, VPYS!==null ? VPYS : nyt/1000); gl.uniform1f(LOC.vliike, arvoV('vliike'));
+  gl.uniform1f(LOC.vesi, VESI); gl.uniform1f(LOC.nopeus, renkaanNopeus());
+  gl.uniform1f(LOC.aallonpituus, arvoV('aalto')*900); gl.uniform1f(LOC.leveys, arvoV('leveys')*900);
+  gl.uniform1f(LOC.voima, arvoV('voima')*900); gl.uniform1f(LOC.vaimeus, arvoV('vaimeus'));
+  gl.uniform1f(LOC.pinta, arvoV('pinta')*900); gl.uniform1f(LOC.maininki, arvoV('maininki')); gl.uniform1f(LOC.kaustiikka, arvoV('kaustiikka'));
+}
+function variMaailma(v, e){
+  asetaVarit(v); ERIKOIS = +(e||0);
+  TAUSTA = rgb01(v.split(',')[2]); document.documentElement.style.setProperty('--sivu', v.split(',')[2]);
+  vatsaKuvio(vatsa); liikkui = true;                     // pinta piirretään uudelleen seuraavalla ruudulla
+  if(aaltoAlku===null){ piirra2D(null); TXP(); piirra(); }
+}
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{ variMaailma(b.dataset.c, b.dataset.e);
+  document.querySelectorAll('[data-c]').forEach(x=>x.classList.toggle('on',x===b)); });
+document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{ VESI=+b.dataset.w; if(!VESI) ISKUT.length=0;
+  document.querySelectorAll('[data-w]').forEach(x=>x.classList.toggle('on',x===b)); piirra(); });
+for(const id of ['vliike','aalto','nopeus','voima','leveys','vaimeus','pinta','maininki','kaustiikka']){ const e=document.getElementById(id), o=document.getElementById(id+'A');
+  const p=()=>{ o.textContent=(+e.value).toFixed(2).replace('.',','); }; e.addEventListener('input',()=>{ p(); piirra(); }); p(); }
+
+// ===================== palojen aalto (task_1046): saato.html:n kehys() ilman näkymää, vettä ja rengasta =====================
+let aalto = 0, aaltoAlku = null, soi = false, odotus = null, liikkui = false;   // seuraavaLahto tulee saato.html:n osiosta
+function aallonKesto(){ return dMax*arvo('viive') + arvo('kesto'); }
+const TXP = () => { gl.bindTexture(gl.TEXTURE_2D,TX); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,tc); };
+let MITAT = [];
+function aaltoKehys(nyt){
+  if(aaltoAlku===null && seuraavaLahto){ asetaLahto(seuraavaLahto); seuraavaLahto=null; aaltoAlku=nyt; odotus=null; }
+  if(soi && aaltoAlku===null && odotus!==null && nyt>=odotus){ asetaLahto(KX); aaltoAlku=nyt; odotus=null; isku(0,0); if(V3.aktiivi) parent.postMessage({v3:'aalto'}, '*'); }
+  let ika = aaltoAlku===null ? null : (nyt-aaltoAlku)/1000;
+  if(ika!==null && ika>aallonKesto()){ aalto++; A.ruudut.forEach(q=>{ if(q.liikkuu) q.t=D.seuraava[q.t]; }); aaltoAlku=null; ika=null; odotus = soi ? nyt+arvo('tauko')*1000 : null; }
+  if(ika!==null || liikkui){                         // levossa kuvaa ei piirretä uudelleen
+    const t0=performance.now();
+    piirra2D(ika); TXP(); piirra();
+    if(ika!==null){ MITAT.push(performance.now()-t0); if(MITAT.length>60) MITAT.shift(); }
+    liikkui = ika!==null;
+  } else if(VESI===2 || (VESI && ISKUT.length) || (ERIKOIS && arvoV('vliike')>0)) piirra({nyt});   // vesi ja värien liike elävät
+
+  document.getElementById('tila').textContent = 'aalto '+aalto+(ika!==null?' · kulkee':'')+' · lähtö '+LAHTO.pala+' · keskellä nyt '+KX.t
+    +(MITAT.length? ' · ruutu '+(MITAT.reduce((a,b)=>a+b,0)/MITAT.length).toFixed(0)+' ms':'');
+  requestAnimationFrame(aaltoKehys);
+}
+for(const id of ['kesto','viive','tauko']){ const e=document.getElementById(id), o=document.getElementById(id+'A'); const p=()=>o.textContent=(+e.value).toFixed(2).replace('.',','); e.oninput=p; p(); }
+document.getElementById('soita').onclick=e=>{ soi=!soi; e.target.classList.toggle('on',soi); if(soi && aaltoAlku===null) odotus=performance.now(); };
+document.getElementById('yksi').onclick=()=>{ if(aaltoAlku===null){ asetaLahto(KX); aaltoAlku=performance.now(); odotus=null; isku(0, 0); } };
+document.getElementById('seis').onclick=()=>{ soi=false; nappi('soita',false); odotus=null; };   // nykyinen aalto kulkee loppuun, uutta ei ala
+document.getElementById('alku').onclick=()=>{ aalto=0; A.ruudut.forEach(q=>q.t=q.pala); aaltoAlku=null; odotus = soi ? performance.now()+800 : null; liikkui=true; };
+// klikkaus ilman vetoa: mikä yläpinnan kolmio on osoittimen alla → pohjapiirroksen piste → pala → aalto lähtee siitä
+let POIMITTU = null;
+function poimi(cx, cy){
+  const r=glc.getBoundingClientRect(), sx=(cx-r.left)/r.width*2-1, sy=1-(cy-r.top)/r.height*2;
+  const M=mat().m, k=K[vid], P=k.P, G=k.G; let paras=null, pz=Infinity;
+  const pr = i => { const x=P[3*i],y=P[3*i+1],z=P[3*i+2]; const w=M[3]*x+M[7]*y+M[11]*z+M[15];
+    return [(M[0]*x+M[4]*y+M[8]*z+M[12])/w, (M[1]*x+M[5]*y+M[9]*z+M[13])/w, (M[2]*x+M[6]*y+M[10]*z+M[14])/w]; };
+  // task_1050: G on kolmiokohtainen (kolmion t kärjet 3t, 3t+1, 3t+2); kaikki pinnat kelpaavat, myös sivuseinät ja pohja
+  for(let t=0;t<G.length;t++){
+    const i0=3*t, a=pr(i0), b=pr(i0+1), c=pr(i0+2);
+    const d=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]); if(Math.abs(d)<1e-12) continue;
+    const l1=((b[1]-c[1])*(sx-c[0])+(c[0]-b[0])*(sy-c[1]))/d, l2=((c[1]-a[1])*(sx-c[0])+(a[0]-c[0])*(sy-c[1]))/d, l3=1-l1-l2;
+    if(l1<0||l2<0||l3<0) continue;
+    const z=l1*a[2]+l2*b[2]+l3*c[2]; if(z>=pz) continue; pz=z;
+    paras=[l1*P[9*t]+l2*P[9*t+3]+l3*P[9*t+6], l1*P[9*t+1]+l2*P[9*t+4]+l3*P[9*t+7]]; }
+  if(!paras) return null;
+  POIMITTU = paras;
+  const wx=482+(paras[0]+5850)/900*163.54, wy=1301+(5850-paras[1])/900*163.54;
+  // seinän kohta on ääriviivalla: jos mikään pala ei sisällä pistettä, otetaan lähin pala
+  let q = A.ruudut.find(q=>wx>=q.x&&wx<q.x+q.w&&wy>=q.y&&wy<q.y+q.h);
+  if(!q){ let best=Infinity; for(const r of A.ruudut){ const dx=Math.max(r.x-wx,0,wx-r.x-r.w), dy=Math.max(r.y-wy,0,wy-r.y-r.h), d=dx*dx+dy*dy; if(d<best){ best=d; q=r; } } }
+  return q || null;
+}
+glc.addEventListener('pointerup', e=>{ const v=klik; klik=null; if(!v || Math.hypot(e.clientX-v.x,e.clientY-v.y)>6) return;   // 6 px: kosketuslevyn pieni liike on yhä klikkaus
+  const q=poimi(e.clientX,e.clientY); if(!q) return; isku(POIMITTU[0], POIMITTU[1]); if(!V3.manual) return;
+  if(aaltoAlku===null){ asetaLahto(q); aaltoAlku=performance.now(); odotus=null; } else seuraavaLahto=q; });
+let klik=null; glc.addEventListener('pointerdown', e=>{ klik={x:e.clientX,y:e.clientY}; });
+// ?t=sekuntia&w=aalto pysäyttää aallon hetkeen (tarkistus); HETKI tekee saman ohjelmasta
+window.HETKI = (t, w, lahto) => { A.ruudut.forEach(q=>q.t=q.pala); for(let i=0;i<(w||0);i++) A.ruudut.forEach(q=>{ if(q.liikkuu) q.t=D.seuraava[q.t]; });
+  asetaLahto(lahto ? runko.find(q=>q.rivi===lahto[0]&&q.sarake===lahto[1]) : KX); aalto=w||0;
+  piirra2D(t===null?null:t); TXP(); piirra(); return aallonKesto(); };
+window.POIMI = poimi;
+// VESIHETKI: rengas annetusta kohdasta pysäytettynä ikään t (tarkistus ja kontaktiarkki)
+window.VESIHETKI = (o) => { if('vesi' in o){ VESI=o.vesi; document.querySelectorAll('[data-w]').forEach(x=>x.classList.toggle('on',+x.dataset.w===VESI)); }
+  ISKUT.length=0; if(o.isku){ VPYS=0; isku(o.isku[0], o.isku[1]); } VPYS = ('t' in o) ? o.t : null; piirra(); };
+window.VARIT = (i) => { document.querySelectorAll('[data-c]')[i].click(); };
+
+// ===================== tarkistus: ylhäältä vs. 2D (kutsutaan ilman näkyvää selainta) =====================
+// Kehys = tekstuurin koko pikselleinä; yhdensuuntainen kamera suoraan ylhäältä rajattuna täsmälleen kilpikonnan rajoihin,
+// tekstuurisuodatin NEAREST, valo pois, tausta magenta molemmissa. Palauttaa eroavat pikselit.
+window.vertaa = function(i){
+  vid=i; const W=tc.width, H=tc.height; glc.style.width=W+'px'; glc.style.height=H+'px'; glc.width=W; glc.height=H;
+  suodatin(gl.NEAREST);
+  const x0=-5850, x1=x0+(W/TEXK)/163.54*900, y1=5850+(1301-BY0)/163.54*900, y0=y1-(H/TEXK)/163.54*900;
+  const near=-10000, far=10000;   // silmä z=0:ssa katsoen alas; kappale z 0..3000 → etäisyys -3000..0
+  const sx=2/(x1-x0), sy=2/(y1-y0), sz=-2/(far-near);
+  // näkymä: kamera z=5000 katsoo -z; projektio orto
+  const m=[sx,0,0,0, 0,sy,0,0, 0,0,sz,0, -(x1+x0)/(x1-x0), -(y1+y0)/(y1-y0), sz*(-5000)-(far+near)/(far-near), 1];
+  const vb=valo; valo=false;
+  piirra({m:{m, eye:[0,0,50000]}, tausta:[1,0,1], vertailu:true});
+  valo=vb;
+  const g=new Uint8Array(W*H*4); gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,g);
+  const r=document.createElement('canvas'); r.width=W; r.height=H; const rx=r.getContext('2d');
+  rx.fillStyle='#ff00ff'; rx.fillRect(0,0,W,H); rx.imageSmoothingEnabled=false; rx.drawImage(tc,0,0);
+  const ref=rx.getImageData(0,0,W,H).data;
+  let ero=0, ero16=0, reuna=0, sisa=0; const sisaltaa=[]; const kartta=new Uint8Array(W*H);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const ir=4*(y*W+x), ig=4*((H-1-y)*W+x);
+    const d=Math.max(Math.abs(ref[ir]-g[ig]),Math.abs(ref[ir+1]-g[ig+1]),Math.abs(ref[ir+2]-g[ig+2]));
+    if(d>2){ ero++; kartta[y*W+x]=1; } if(d>16) ero16++;
+  }
+  // luokittele: onko eroava pikseli enintään 2 px päässä ääriviivasta (2D-kuvan peittävyys vaihtuu)
+  const tca = tc.getContext('2d').getImageData(0,0,W,H).data;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ if(!kartta[y*W+x]) continue;
+    let lahella=false;
+    for(let dy=-2;dy<=2&&!lahella;dy++) for(let dx=-2;dx<=2;dx++){ const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=W||yy>=H){lahella=true;break;}
+      const a=tca[4*(yy*W+xx)+3]; if(a<255){ lahella=true; break; } }
+    if(lahella) reuna++; else { sisa++; if(sisaltaa.length<20) sisaltaa.push([x,y]); } }
+  let peitto=0; for(let i=3;i<tca.length;i+=4) if(tca[i]>0) peitto++;
+  return {variaatio:K[i].id, leveys:W, korkeus:H, pikseleita:W*H, kilpikonnan_pikseleita:peitto, eroavia_yli2:ero, eroavia_yli16:ero16, aariviivalla:reuna, sisalla:sisa, sisalla_kohdat:sisaltaa};
+};
+window.KUVA2D = () => tc.toDataURL('image/png');
+window.ASETA = (o) => { if('v' in o) vid=o.v; if('s' in o) sivu=o.s; if('b' in o && o.b!==vatsa){ vatsa=o.b; vatsaKuvio(vatsa); } merkitse(); if('valo' in o){ valo=o.valo; nappi('valo',valo); } if(o.nakyma) nakyma(o.nakyma);
+  if(o.cam) Object.assign(cam,o.cam); selite(); piirra(); };
+
+if(HAKU.get('ohjain')==='0') document.getElementById('ohjain').style.display='none';
+merkitse();
+selite(); koko();
+if(HAKU.has('t')){ HETKI(+HAKU.get('t'), +(HAKU.get('w')||0)); }
+else requestAnimationFrame(aaltoKehys);
+
+// ===================== vesiaalto 3D (task_1051): ohjaus emosivulta =====================
+document.getElementById('ohjain').style.display='none';
+document.documentElement.style.background='transparent'; document.body.style.background='transparent';
+glc.onpointerdown=null; glc.onpointermove=null; glc.onwheel=e=>e.preventDefault(); glc.style.cursor='default';
+for(const [k,v] of Object.entries({"vliike": 0, "kesto": 1.8, "viive": 0.7, "tauko": 1.3, "aalto": 1.95, "nopeus": 1.3, "voima": 0.2, "leveys": 1.8, "vaimeus": 0.45, "vnak": 0.5, "sade": 2.2, "vkesto": 2.55})){ const e=document.getElementById(k); if(!e) continue; e.value=v; e.dispatchEvent(new Event('input')); }
+document.querySelector('[data-c][data-e="4"]').click();
+const V3 = {manual:false, aktiivi:false, kohde:0, kal:0, t:null, odota:0, alku:{h:7000,px:0,py:0}, yaw:Math.PI, paluu:null};
+const V3pehme = x => x*x*(3-2*x), V3H1 = 25500*Math.tan(.42), V3P0 = Math.PI/2-1e-3, V3F0 = .02, V3F1 = .42;
+function V3kamera(e){
+  const f=Math.exp(Math.log(V3F0)+(Math.log(V3F1)-Math.log(V3F0))*e), h=V3.alku.h+(V3H1-V3.alku.h)*e;
+  Object.assign(cam, {fov:f, dist:h/Math.tan(f), pitch:V3P0+(0.55-V3P0)*e, yaw:V3.yaw, px:V3.alku.px*(1-e), py:V3.alku.py*(1-e), orto:false});
+}
+function V3tila(){ return {tilat:A.ruudut.map(q=>q.t), aalto, lahto:A.ruudut.indexOf(LAHTO), ika: aaltoAlku===null ? null : (performance.now()-aaltoAlku)/1000}; }
+function V3silmukka(nyt){
+  const dt = V3.t===null ? 0 : Math.min(.25,(nyt-V3.t)/1000); V3.t=nyt;
+  if(V3.aktiivi){
+    if(V3.kohde){ if(nyt>=V3.odota) V3.kal=Math.min(1,V3.kal+dt/5.6); } else V3.kal=Math.max(0,V3.kal-dt/2.2);
+    const e=V3pehme(V3.kal);
+    if(V3.kohde) V3.yaw += dt*0.105*e;
+    else if(V3.paluu) V3.yaw = V3.paluu.kohde+(V3.paluu.y0-V3.paluu.kohde)*Math.min(1,e/V3.paluu.e0);
+    V3kamera(e); piirra({nyt});
+    if(!V3.kohde && V3.kal===0){ V3.aktiivi=false; V3.paluu=null; soi=false; odotus=null; parent.postMessage(Object.assign({v3:'ylhaalla'}, V3tila()), '*'); }
+  }
+  requestAnimationFrame(V3silmukka);
+}
+requestAnimationFrame(V3silmukka);
+addEventListener('message', ev=>{ const m=ev.data||{};
+  if(m.v3==='moodi'){ V3.manual=m.manual; if(V3.aktiivi){ soi=!m.manual; seuraavaLahto=null; odotus = soi && aaltoAlku===null ? performance.now() : null; } }
+  if(m.v3==='3d'){
+    V3.manual=m.manual; V3.kohde=1; V3.paluu=null;
+    if(V3.aktiivi) return;                       // kesken paluuta: jatketaan tästä
+    A.ruudut.forEach((q,i)=>q.t=m.tilat[i]); aalto=m.aalto; asetaLahto(A.ruudut[m.lahto]||KX);
+    const nyt=performance.now(); aaltoAlku = m.ika===null ? null : nyt-m.ika*1000;
+    soi=!m.manual; seuraavaLahto=null; odotus = soi && aaltoAlku===null ? nyt+300 : null;
+    V3.alku={h:m.h, px:m.X-KESKI[0], py:m.Y-KESKI[1]}; V3.yaw=Math.PI; V3.kal=0; V3.odota=nyt+0.9*1000; V3.aktiivi=true;
+    V3kamera(0); piirra2D(m.ika); TXP(); piirra(); liikkui=true;
+  }
+  if(m.v3==='2d' && V3.aktiivi){ V3.kohde=0;
+    V3.paluu={y0:V3.yaw, kohde:Math.PI+Math.round((V3.yaw-Math.PI)/(2*Math.PI))*2*Math.PI, e0:Math.max(1e-3,V3pehme(V3.kal))}; }
+});
+</script></body></html>
