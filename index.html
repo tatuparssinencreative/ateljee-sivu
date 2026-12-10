@@ -225,8 +225,8 @@ html{scroll-behavior:smooth;scroll-padding-top:60px}
 .hdr .logo:hover{border:0}
 .hdr .logo svg{display:block;height:100%;width:100%;overflow:visible}
 .hdr .logo canvas{position:absolute;pointer-events:none}
-/* kapea näyttö: logo nimirivin oikeaan reunaan 33 px (30 px + 10 %) ja 3,5 merkkiä vasemmalle sekä rivin alas valikon ensimmäiselle riville (pääarkkitehdin sanat 10.12.); valikon ensimmäiseen riviin varataan logolle tila (kelluva ::before), jotta linkit väistävät sitä joka leveydellä, valikko koko leveydelle, ettei palkki kasva (100 px → 135 px ilman tätä, mitattu 10.12.) */
-@media(max-width:560px){.hdr nav{grid-column:1/-1;grid-row:2;display:block;line-height:33px;margin:-7px -14px -7px 0}.hdr nav a{display:inline-block;line-height:1.45;vertical-align:middle;margin-right:14px}.hdr nav::before{content:"";float:right;height:30px;font-size:13.5px;width:calc(14px + 3.5ch + 33px*1580/1855)}.hdr .logo{grid-row:2;align-self:start;height:33px;margin:-7px 3.5ch 0 0}}
+/* kapea näyttö: logo nimirivin oikeaan reunaan 33 px (30 px + 10 %) ja 3,5 merkkiä vasemmalle sekä puoli riviä (16,5 px) valikon ensimmäistä riviä ylempänä (pääarkkitehdin sanat 10.12.: rivi alas, sitten puoli riviä ylös); valikon ensimmäiseen riviin varataan logolle tila (kelluva ::before), jotta linkit väistävät sitä joka leveydellä, valikko koko leveydelle, ettei palkki kasva (100 px → 135 px ilman tätä, mitattu 10.12.) */
+@media(max-width:560px){.hdr nav{grid-column:1/-1;grid-row:2;display:block;line-height:33px;margin:-7px -14px -7px 0}.hdr nav a{display:inline-block;line-height:1.45;vertical-align:middle;margin-right:14px}.hdr nav::before{content:"";float:right;height:30px;font-size:13.5px;width:calc(14px + 3.5ch + 33px*1580/1855)}.hdr .logo{grid-row:2;align-self:start;height:33px;margin:-23.5px 3.5ch 0 0}}
 </style>
 </head>
 <body>
