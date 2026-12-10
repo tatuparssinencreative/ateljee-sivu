@@ -225,8 +225,8 @@ html{scroll-behavior:smooth;scroll-padding-top:60px}
 .hdr .logo:hover{border:0}
 .hdr .logo svg{display:block;height:100%;width:100%;overflow:visible}
 .hdr .logo canvas{position:absolute;pointer-events:none}
-/* kapea näyttö: logo nimirivin oikeaan reunaan, valikko koko leveydelle, ettei palkki kasva (100 px → 135 px ilman tätä, mitattu 10.12.) */
-@media(max-width:560px){.hdr nav{grid-column:1/-1}.hdr .logo{grid-row:1;height:30px;margin-right:0}}
+/* kapea näyttö: logo nimirivin oikeaan reunaan 33 px (30 px + 10 %) ja kaksi merkkiä vasemmalle (pääarkkitehdin sana 10.12.), valikko koko leveydelle, ettei palkki kasva (100 px → 135 px ilman tätä, mitattu 10.12.) */
+@media(max-width:560px){.hdr nav{grid-column:1/-1}.hdr .logo{grid-row:1;height:33px;margin-right:2ch}}
 </style>
 </head>
 <body>
